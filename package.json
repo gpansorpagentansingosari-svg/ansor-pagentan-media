@@ -1,0 +1,25 @@
+{
+  "name": "media-berita",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test",
+    "matikan-google": "node scripts/matikan-google.mjs",
+    "reset-sandi": "node scripts/reset-sandi.mjs",
+    "siapkan-pindah": "node scripts/siapkan-pindah.mjs",
+    "pindah-supabase": "node --env-file=.env.supabase scripts/pindah-supabase.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5"
+  }
+}

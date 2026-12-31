@@ -1,0 +1,7 @@
+data/
+data-uji/
+node_modules/
+.env*
+.claude/
+test/
+.git/
