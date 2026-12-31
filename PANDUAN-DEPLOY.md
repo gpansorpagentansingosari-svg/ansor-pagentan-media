@@ -7,7 +7,7 @@ Kerjakan berurutan. **Data dipindahkan dulu (langkah 2) sebelum situs dipasang (
 ## 1. Buat proyek Supabase
 
 1. Daftar di [supabase.com](https://supabase.com/dashboard), lalu pilih **New project**. Pakai proyek baru, jangan yang sudah dipakai aplikasi lain.
-2. Region: **Southeast Asia (Singapore)**.
+2. Region: **Oceania (Sydney)**, sama dengan `regions` di `vercel.json` (`syd1`). Kalau memakai Singapura, ganti isinya menjadi `sin1`.
 3. Buat kata sandi database dari **huruf dan angka saja**, lalu simpan. Simbol sering membuat alamat database salah terbaca.
 4. Tunggu sampai proyek siap, lalu catat tiga hal ini:
 
