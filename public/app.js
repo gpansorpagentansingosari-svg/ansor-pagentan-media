@@ -66,7 +66,7 @@ document.addEventListener('click', async e => {
 
 for (const f of document.querySelectorAll('form[data-api]')) f.addEventListener('submit', async e => {
   e.preventDefault();
-  const err = $('.err', f), btn = $('.btn.blue', f);
+  const err = $('.err', f), btn = (e.submitter || $('.btn.blue, .btn.merah', f));
   if (err) err.textContent = '';
   btn.disabled = true;
   try {

@@ -119,9 +119,9 @@ const pages = [
   [/^\/tersimpan$/, async c => { need(c); return V.listing(c, { title: 'Tersimpan', active: 'simpan', pg: page(c), base: c.path, list: await list(c, LIVE + ' AND a.id IN (SELECT article_id FROM saves WHERE user_id=?1)', '(SELECT at FROM saves WHERE article_id=a.id AND user_id=?1) DESC', [], page(c)) }); }],
   [/^\/(masuk|daftar)$/, async (c, m) => { if (c.user) throw new Stop(302, '', next(c)); if (G.active()) return c.q.get('akun') === 'lama' ? V.auth(c, 'masuk', '/google/mulai?hubungkan=1', false, true) : V.authGoogle(c, next(c)); return V.auth(c, m, next(c), !await get('SELECT 1 x FROM users WHERE sample=0 LIMIT 1')); }],
   [/^\/tulis$/, c => { need(c); const s = c.q.get('sampul'); return V.editor(c, null, { title: text(c.q.get('judul'), 140), cover: isImage(s) ? s : '' }); }],
-  [/^\/tulis\/(\d{1,15})$/, async (c, id) => V.editor(c, await owned(c, id))],
+  [/^\/tulis\/(\d{1,15})$/, async (c, id) => { const a = await owned(c, id); if (a.status === 'ditolak' && c.user.role !== 'admin') throw new Stop(403, 'Berita ini ditolak redaksi'); return V.editor(c, a); }],
   [/^\/akun$/, async c => { need(c); return V.account(c, await all(`${SEL} WHERE a.author_id=?1 ORDER BY a.updated DESC LIMIT 200`, c.user.id), { active: G.active(), can: G.active() || (G.ready() && c.user.role === 'admin'), link: await G.linkOf(c.user.id) }); }],
-  [/^\/redaksi$/, async c => { admin(c); return V.desk(c, { google: { ready: G.ready(), active: G.active(), redirect: G.redirectUri(c) }, ...await semua({ telegram: T.status(c.user, c.origin), queue: all(`${SEL} WHERE a.status='review' AND u.blocked=0 ORDER BY a.updated LIMIT 100`, uid(c)), live: list(c, LIVE, 'a.pinned DESC, a.published DESC', [], 1, 30),
+  [/^\/redaksi$/, async c => { admin(c); return V.desk(c, { google: { ready: G.ready(), active: G.active(), redirect: G.redirectUri(c) }, ...await semua({ telegram: T.status(c.user, c.origin), queue: all(`${SEL} WHERE a.status='review' AND u.blocked=0 ORDER BY a.updated LIMIT 100`, uid(c)), ditolak: all(`${SEL} WHERE a.status='ditolak' ORDER BY a.updated DESC LIMIT 20`, uid(c)), live: list(c, LIVE, 'a.pinned DESC, a.published DESC', [], 1, 30),
     users: all('SELECT u.*, g.email FROM users u LEFT JOIN google g ON g.user_id=u.id WHERE u.sample=0 ORDER BY u.id DESC LIMIT 200'), samples: get('SELECT count(*) n FROM articles WHERE sample=1').then(r => r.n), pengurus: P.daftar().then(l => l.length),
     reports: all('SELECT r.*, a.title, a.slug, u.name FROM reports r JOIN articles a ON a.id=r.article_id JOIN users u ON u.id=r.user_id ORDER BY r.id LIMIT 100') }) }); }],
   [/^\/tentang$/, c => V.about(c)],
@@ -157,6 +157,7 @@ async function tulisArtikel(c, b) {
   const old = b.id ? await owned(c, b.id) : null, publish = b.action === 'publish';
   const title = text(b.title, 140).replace(/\s+/g, ' '), blocks = cleanBlocks(b.blocks), body = JSON.stringify(blocks);
   const category = Object.hasOwn(CATEGORIES, String(b.category)) ? b.category : null;
+  if (old?.status === 'ditolak' && c.user.role !== 'admin') bad('Berita ini ditolak redaksi dan tidak bisa dikirim ulang');
   if (body.length > 400000) bad('Tulisan terlalu panjang');
   if (publish) {
     if (title.length < 8) bad('Judul minimal 8 karakter');
@@ -164,14 +165,14 @@ async function tulisArtikel(c, b) {
     if (plain(blocks).trim().length < 30) bad('Isi berita masih terlalu pendek');
   } else if (old?.status === 'published') bad('Berita ini sudah terbit. Pakai tombol kirim untuk menyimpan perubahan.');
   const direct = c.user.role === 'admin' || c.user.trusted;
-  const status = publish ? (direct ? 'published' : 'review') : old?.status === 'rejected' ? 'rejected' : 'draft', now = Date.now();
+  const status = publish ? (direct ? 'published' : 'review') : ['rejected', 'ditolak'].includes(old?.status) ? old.status : 'draft', now = Date.now();
   const lead = text(b.lead, 220) || autoLead(blocks), cover = isImage(b.cover) ? b.cover : '';
   const search = [title, lead, plain(blocks), CATEGORIES[category] || ''].join(' ').toLowerCase().slice(0, 60000);
   const published = old?.published ?? (status === 'published' ? now : null);
   let id = old?.id, slug = old?.slug;
   // Alamat mengikuti judul sampai berita terbit, lalu tetap supaya tautan yang sudah dibagikan tidak putus.
   if (!old || !old.published) slug = `${slugify(title)}-${old ? old.slug.split('-').at(-1) : randomBytes(5).toString('hex')}`;
-  if (old) await run(`UPDATE articles SET slug=?,title=?,lead=?,category=?,cover=?,caption=?,body=?,search=?,status=?,note=CASE WHEN ?='rejected' THEN note ELSE '' END,updated=?,published=? WHERE id=?`, slug, title, lead, category || 'daerah', cover, text(b.caption, 300), body, search, status, status, now, published, id);
+  if (old) await run(`UPDATE articles SET slug=?,title=?,lead=?,category=?,cover=?,caption=?,body=?,search=?,status=?,note=CASE WHEN ? IN ('rejected','ditolak') THEN note ELSE '' END,updated=?,published=? WHERE id=?`, slug, title, lead, category || 'daerah', cover, text(b.caption, 300), body, search, status, status, now, published, id);
   else {
     if (await limited('tulis' + c.user.id, 60, 36e5)) throw new Stop(429, 'Terlalu banyak tulisan baru dalam satu jam.');
     id = (await get('INSERT INTO articles(slug,title,lead,category,cover,caption,body,search,author_id,status,created,updated,published) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id', slug, title, lead, category || 'daerah', cover, text(b.caption, 300), body, search, c.user.id, status, now, now, published)).id;
@@ -182,6 +183,9 @@ async function moderate(id, b) {
   const a = await get('SELECT * FROM articles WHERE id=?', bil(id)) || missing(), now = Date.now();
   if (b.aksi === 'terbit') await run(`UPDATE articles SET status='published', note='', published=coalesce(published,?), updated=CASE WHEN published IS NULL THEN ? ELSE updated END WHERE id=?`, now, now, a.id);
   else if (b.aksi === 'tolak') await run(`UPDATE articles SET status='rejected', note=?, pinned=0 WHERE id=?`, text(b.note, 500), a.id);
+  // Minta perbaikan (rejected) boleh dikirim ulang; ditolak adalah keputusan akhir sampai redaksi membatalkannya.
+  else if (b.aksi === 'tolak-akhir') { if (!(await run(`UPDATE articles SET status='ditolak', note=?, pinned=0, updated=? WHERE id=? AND status='review'`, text(b.note, 500), now, a.id)).changes) bad('Berita ini sudah tidak menunggu tinjauan'); }
+  else if (b.aksi === 'batal-tolak') { if (!(await run(`UPDATE articles SET status='review', note='', updated=? WHERE id=? AND status='ditolak'`, now, a.id)).changes) bad('Berita ini sudah diproses'); }
   else if (b.aksi === 'tarik') await run(`UPDATE articles SET status='rejected', note='Berita ditarik redaksi.', pinned=0 WHERE id=?`, a.id);
   else if (b.aksi === 'pin') await tx(async () => { await run('UPDATE articles SET pinned=0'); if (!a.pinned) await run('UPDATE articles SET pinned=1 WHERE id=?', a.id); });
   else bad('Aksi tidak dikenal');

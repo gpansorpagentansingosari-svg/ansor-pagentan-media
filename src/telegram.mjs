@@ -120,7 +120,7 @@ async function sendArticle(chat, a) {
   const links = [...new Set(blocks.flatMap(b => b.r || []).map(x => x.a).filter(Boolean))].slice(0, 5);
   const more = [text.length > 2800 && 'Teks dipotong. Baca lengkapnya di Meja redaksi.', extra && `Ada ${extra} foto atau video lain di dalam berita. Lihat di situs.`, links.length && `Tautan: ${links.map(l => l.slice(0, 120)).join(', ')}`].filter(Boolean).join('\n');
   await say(chat, `${wait ? 'Kiriman baru menunggu tinjauan' : 'Berita baru terbit'}\n${a.author}, ${CATEGORIES[a.category]}\n\n${a.title}\n\n${text.slice(0, 2800)}${more ? '\n\n' + more : ''}${!wait && siteLink(a.slug) ? '\n\n' + siteLink(a.slug) : ''}`,
-    wait ? [[btn('Terbitkan', `a:${a.id}:${a.updated}`), btn('Minta perbaikan', `n:${a.id}`)]] : undefined);
+    wait ? [[btn('Terbitkan', `a:${a.id}:${a.updated}`), btn('Minta perbaikan', `n:${a.id}`)], [btn('Tolak', `x:${a.id}:${a.updated}`)]] : undefined);
 }
 export async function notify(id) {
   if (!token()) return;
@@ -199,12 +199,16 @@ async function press(q) {
   const clear = () => tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(log);
   if (!a) { await done('Berita sudah dihapus'); return clear(); }
 
-  if (act === 'a' || act === 'n') {
+  if (['a', 'n', 'x', 'y', 'b'].includes(act)) {
     if (a.status !== 'review') { await done('Sudah diproses'); return clear(); }
     if (act === 'n') { await ingat('tgcatatan:' + chat, a.id, HARI); await done(); return say(chat, `Apa yang perlu diperbaiki dari “${a.title}”? Balas dengan catatan untuk penulis, atau /batal.`); }
+    const tombol = keys => tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: keys } }).catch(log);
+    if (act === 'x') { await done(); return tombol([[btn('Ya, tolak berita ini', `y:${a.id}:${arg}`)], [btn('Batal', `b:${a.id}:${arg}`)]]); }
+    if (act === 'b') { await done('Dibatalkan'); return tombol([[btn('Terbitkan', `a:${a.id}:${arg}`), btn('Minta perbaikan', `n:${a.id}`)], [btn('Tolak', `x:${a.id}:${arg}`)]]); }
     // Penulis bisa mengubah isi setelah notifikasi dikirim; jangan terbitkan versi yang belum dilihat admin.
-    const kini = await tx(async () => { const x = await article(id); if (x?.status === 'review' && +arg === x.updated) { await ops.moderate(x.id, { aksi: 'terbit' }); return null; } return x || a; });
+    const kini = await tx(async () => { const x = await article(id); if (x?.status === 'review' && +arg === x.updated) { await ops.moderate(x.id, { aksi: act === 'y' ? 'tolak-akhir' : 'terbit' }); return null; } return x || a; });
     if (kini) { await done('Isi sudah berubah, periksa versi terbaru'); await clear(); return sendArticle(chat, kini); }
+    if (act === 'y') { await done('Ditolak'); await clear(); return say(chat, `Berita ditolak: ${a.title}\nBisa dibatalkan dari Meja redaksi di situs.`); }
     await done('Terbit'); await clear();
     return say(chat, `Sudah terbit: ${a.title}${siteLink(a.slug) ? '\n' + siteLink(a.slug) : ''}`);
   }

@@ -167,6 +167,12 @@ test('Telegram: hubungkan, notifikasi, setujui, minta perbaikan', async () => {
   tekan(7, minta); await until(() => sent.find(s => /perlu diperbaiki/.test(s.text)));
   msg(7, { text: 'Tambah nama narasumber' }); await until(() => sent.find(s => /Catatan terkirim/.test(s.text)));
   assert.match((await budi('/akun')).t, /Tambah nama narasumber/);
+  const z = await budi('/api/artikel', berita({ title: 'Kabar untuk ditolak' }));
+  const tolak = tombol(await until(() => sent.find(s => /Kabar untuk ditolak/.test(s.text)))).at(-1);
+  tekan(7, tolak); const yakin = await until(() => sent.find(s => s.method === 'editMessageReplyMarkup' && tombol(s).some(x => x.startsWith('y:'))));
+  assert.match((await budi('/akun')).t, new RegExp(`/tulis/${z.j.id}"`), 'belum ditolak sebelum dikonfirmasi');
+  tekan(7, tombol(yakin)[0]); await until(() => sent.find(s => /Berita ditolak/.test(s.text)));
+  assert.equal((await budi(`/tulis/${z.j.id}`)).code, 403);
   sent.length = 0;
   const b = await budi('/api/artikel', berita({ id: r.j.id, title: 'Kabar versi akhir' }));
   tekan(7, tombol(await until(() => sent.find(s => /Kabar versi akhir/.test(s.text))))[0]);
@@ -303,4 +309,26 @@ test('masuk bersamaan lewat transaksi yang gagal tetap aman', async () => {
   await assert.rejects(tx(async () => { await run("INSERT INTO kategori VALUES('batal','Batal')"); throw new Error('sengaja'); }));
   assert.equal(await get("SELECT 1 x FROM kategori WHERE slug='batal'"), undefined);
   assert.equal((await tamu('/api/sehat')).j.ok, true);
+});
+
+test('tolak berita: keputusan akhir yang bisa dibatalkan redaksi', async () => {
+  const cici = client(); // akun kata sandi baru tidak bisa dibuat selama Google aktif, jadi pakai sesi langsung
+  const { startSession } = await import('../src/auth.mjs');
+  const id = (await get("INSERT INTO users(username,name,created) VALUES('cici','Cici',1) RETURNING id")).id;
+  const h = { cookie: (await startSession(id)).split(';')[0] };
+  const kirim = (p, b) => cici(p, b, b ? 'POST' : 'GET', h);
+  const r = await kirim('/api/artikel', berita({ title: 'Berita yang akan ditolak' })), api = `/api/redaksi/artikel/${r.j.id}`;
+  assert.equal((await kirim(api, { aksi: 'tolak-akhir' })).code, 403);
+  assert.match((await admin('/redaksi')).t, /value="tolak-akhir"/);
+  assert.equal((await admin(api, { aksi: 'tolak-akhir', note: 'Bukan <b>berita</b>' })).code, 200);
+  assert.equal((await admin(api, { aksi: 'tolak-akhir' })).code, 400);
+  assert.equal((await tamu(r.j.url)).code, 404);
+  const { t } = await kirim('/akun');
+  assert.match(t, /Ditolak/); assert.match(t, /Alasan: Bukan &#60;b&#62;/); assert.ok(!t.includes(`/tulis/${r.j.id}`));
+  assert.equal((await kirim(`/tulis/${r.j.id}`)).code, 403);
+  for (const action of ['publish', 'draft']) assert.equal((await kirim('/api/artikel', berita({ id: r.j.id, action }))).code, 400);
+  assert.match((await admin('/redaksi')).t, /Batalkan penolakan/);
+  assert.equal((await admin(api, { aksi: 'batal-tolak' })).code, 200);
+  assert.equal((await admin(api, { aksi: 'terbit' })).code, 200);
+  assert.equal((await tamu(r.j.url)).code, 200);
 });
