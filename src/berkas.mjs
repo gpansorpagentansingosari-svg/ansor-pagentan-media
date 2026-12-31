@@ -6,7 +6,7 @@ import { PG, MEDIA } from './db.mjs';
 
 export const JENIS = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 const EMBER = 'media';
-const DASAR = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), KUNCI = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const DASAR = (process.env.SUPABASE_URL || '').trim().replace(/\/(rest\/v1\/?)?$/, ''), KUNCI = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 if (PG && !(DASAR && KUNCI)) throw new Error('Isi SUPABASE_URL dan SUPABASE_SECRET_KEY untuk menyimpan foto');
 // Kunci model lama berupa JWT dan perlu header Authorization; kunci sb_secret_ cukup apikey.
 const kepala = { apikey: KUNCI, ...(KUNCI.startsWith('eyJ') && { Authorization: `Bearer ${KUNCI}` }) };

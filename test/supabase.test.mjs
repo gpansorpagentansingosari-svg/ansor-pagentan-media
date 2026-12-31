@@ -20,7 +20,7 @@ else {
     res.end(isi.get(nama));
   });
   await new Promise(r => simpan.listen(0, r));
-  Object.assign(process.env, { POSTGRES_URL: `postgresql://postgres:postgres@${sock.getServerConn()}/postgres?sslmode=require`, SUPABASE_URL: `http://localhost:${simpan.address().port}`, SUPABASE_SECRET_KEY: KUNCI, VERCEL: '1', CONTOH: '1' });
+  Object.assign(process.env, { POSTGRES_URL: `postgresql://postgres:postgres@${sock.getServerConn()}/postgres?sslmode=require`, SUPABASE_URL: `http://localhost:${simpan.address().port}`, SUPABASE_SECRET_KEY: KUNCI, PG_MAKS: '1', /* PGlite hanya punya satu sesi; Postgres asli punya satu per sambungan */ VERCEL: '1', CONTOH: '1' });
   globalThis.bongkar = () => { simpan.close(); simpan.closeAllConnections(); sock.stop().then(() => db.close()).catch(() => {}); };
   await import('./situs.test.mjs');
 }

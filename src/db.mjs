@@ -48,7 +48,7 @@ if (PG) {
   const { default: pg } = await import('pg');
   const { default: ca } = await import('./supabase-ca.mjs');
   pg.types.setTypeParser(20, Number); // bigint dan count(*); semua nilainya jauh di bawah 2^53
-  const url = new URL(process.env.POSTGRES_URL), lokal = ['localhost', '127.0.0.1'].includes(url.hostname);
+  const url = new URL(process.env.POSTGRES_URL.trim()), lokal = ['localhost', '127.0.0.1'].includes(url.hostname);
   url.search = ''; // pengaturan SSL ditentukan di bawah, bukan dari alamat
   const pool = new pg.Pool({ connectionString: url.href, ssl: lokal ? false : { ca }, max: +process.env.PG_MAKS || 4, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 });
   pool.on('error', e => console.error('Database:', e.message));

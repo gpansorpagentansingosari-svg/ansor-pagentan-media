@@ -158,6 +158,7 @@ Dicek 31 Desember 2026 dan bisa berubah.
 | "Kata sandi database salah" | Isi `POSTGRES_URL`. Kata sandi bisa diganti di Supabase, Database Settings |
 | "Supabase sudah berisi akun" | Data sudah pernah dipindahkan. Pesan itu memuat perintah untuk menimpanya; **seluruh isi online akan diganti** |
 | "Tabel milik aplikasi lain" | Buat proyek Supabase baru khusus situs ini |
+| Situs menampilkan "Situs belum siap" | Variabel yang disebut di layar. Perbaiki, lalu **Redeploy** |
 | Situs menampilkan galat 500 | Buka **Logs** di Vercel. Biasanya ada variabel yang kosong atau salah |
 | Semua foto tidak tampil | `SUPABASE_URL` dan `SUPABASE_SECRET_KEY` |
 | Unggah foto atau menyimpan berita gagal | `NODEJS_HELPERS` harus `0`, lalu Redeploy |

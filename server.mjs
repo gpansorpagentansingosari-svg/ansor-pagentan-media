@@ -170,7 +170,7 @@ async function tulisArtikel(c, b) {
   const published = old?.published ?? (status === 'published' ? now : null);
   let id = old?.id, slug = old?.slug;
   // Alamat mengikuti judul sampai berita terbit, lalu tetap supaya tautan yang sudah dibagikan tidak putus.
-  if (!old || !old.published) slug = `${slugify(title)}-${old ? old.slug.split('-').at(-1) : randomBytes(3).toString('hex')}`;
+  if (!old || !old.published) slug = `${slugify(title)}-${old ? old.slug.split('-').at(-1) : randomBytes(5).toString('hex')}`;
   if (old) await run(`UPDATE articles SET slug=?,title=?,lead=?,category=?,cover=?,caption=?,body=?,search=?,status=?,note=CASE WHEN ?='rejected' THEN note ELSE '' END,updated=?,published=? WHERE id=?`, slug, title, lead, category || 'daerah', cover, text(b.caption, 300), body, search, status, status, now, published, id);
   else {
     if (await limited('tulis' + c.user.id, 60, 36e5)) throw new Stop(429, 'Terlalu banyak tulisan baru dalam satu jam.');
